@@ -1,4 +1,3 @@
-
 package com.plusrobot
 
 import android.app.Service
