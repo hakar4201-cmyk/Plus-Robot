@@ -1,16 +1,20 @@
+
 package com.plusrobot
 
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
+import kotlin.math.max
 
-class SelectionOverlay(context: Context) : View(context) {
-
-    val selection = RectF(100f, 200f, 700f, 900f)
+class SelectionOverlay(
+    context: Context,
+    private val windowManager: WindowManager,
+    private val params: WindowManager.LayoutParams
+) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.CYAN
@@ -18,17 +22,32 @@ class SelectionOverlay(context: Context) : View(context) {
         strokeWidth = 6f
     }
 
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.CYAN
+        style = Paint.Style.FILL
+    }
+
     private var lastX = 0f
     private var lastY = 0f
     private var resizing = false
 
+    private val minSize = 100
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawRect(selection, paint)
 
-        paint.style = Paint.Style.FILL
-        canvas.drawCircle(selection.right, selection.bottom, 18f, paint)
-        paint.style = Paint.Style.STROKE
+        canvas.drawRect(
+            4f, 4f,
+            width - 4f, height - 4f,
+            paint
+        )
+
+        canvas.drawCircle(
+            width - 18f,
+            height - 18f,
+            15f,
+            handlePaint
+        )
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -37,25 +56,28 @@ class SelectionOverlay(context: Context) : View(context) {
                 lastX = event.rawX
                 lastY = event.rawY
 
-                resizing = selection.contains(
-                    lastX - left,
-                    lastY - top
-                ) && lastX - left > selection.right - 70
+                resizing =
+                    event.x > width - 55f &&
+                    event.y > height - 55f
 
                 return true
             }
 
             MotionEvent.ACTION_MOVE -> {
-                val dx = event.rawX - lastX
-                val dy = event.rawY - lastY
+                val dx = (event.rawX - lastX).toInt()
+                val dy = (event.rawY - lastY).toInt()
 
                 if (resizing) {
-                    selection.right = (selection.right + dx)
-                        .coerceAtMost(width.toFloat())
-                    selection.bottom = (selection.bottom + dy)
-                        .coerceAtMost(height.toFloat())
+                    params.width = max(minSize, params.width + dx)
+                    params.height = max(minSize, params.height + dy)
                 } else {
-                    selection.offset(dx, dy)
+                    params.x += dx
+                    params.y += dy
+                }
+
+                try {
+                    windowManager.updateViewLayout(this, params)
+                } catch (_: Exception) {
                 }
 
                 lastX = event.rawX
@@ -64,8 +86,12 @@ class SelectionOverlay(context: Context) : View(context) {
                 return true
             }
 
-            MotionEvent.ACTION_UP -> return true
+            MotionEvent.ACTION_UP -> {
+                resizing = false
+                return true
+            }
         }
+
         return true
     }
 }
