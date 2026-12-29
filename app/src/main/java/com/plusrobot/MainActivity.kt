@@ -5,21 +5,30 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.media.projection.MediaProjectionManager
 import android.view.Gravity
 import android.widget.*
 import android.graphics.Color
+import android.os.Build
 
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
+    private lateinit var projectionManager: MediaProjectionManager
+
+    private val captureRequest = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        projectionManager = getSystemService(
+            MEDIA_PROJECTION_SERVICE
+        ) as MediaProjectionManager
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
+            setPadding(25, 25, 25, 25)
             setBackgroundColor(Color.WHITE)
         }
 
@@ -31,7 +40,7 @@ class MainActivity : Activity() {
         }
 
         status = TextView(this).apply {
-            text = "Ready"
+            text = "READY"
             textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(Color.DKGRAY)
@@ -40,14 +49,14 @@ class MainActivity : Activity() {
         val overlayButton = Button(this).apply {
             text = "ENABLE OVERLAY"
             setOnClickListener {
-                if (Settings.canDrawOverlays(this@MainActivity)) {
-                    showOverlay()
-                } else {
+                if (!Settings.canDrawOverlays(this@MainActivity)) {
                     val intent = Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:$packageName")
                     )
                     startActivity(intent)
+                } else {
+                    startOverlay()
                 }
             }
         }
@@ -61,13 +70,31 @@ class MainActivity : Activity() {
             }
         }
 
+        val startButton = Button(this).apply {
+            text = "START SCAN"
+            setOnClickListener {
+                if (!Settings.canDrawOverlays(this@MainActivity)) {
+                    status.text = "ENABLE OVERLAY FIRST"
+                    return@setOnClickListener
+                }
+
+                startActivityForResult(
+                    projectionManager.createScreenCaptureIntent(),
+                    captureRequest
+                )
+            }
+        }
+
         val stopButton = Button(this).apply {
-            text = "STOP OVERLAY"
+            text = "STOP"
             setOnClickListener {
                 stopService(
                     Intent(this@MainActivity, OverlayService::class.java)
                 )
-                status.text = "Overlay stopped"
+                stopService(
+                    Intent(this@MainActivity, ScreenCaptureService::class.java)
+                )
+                status.text = "STOPPED"
             }
         }
 
@@ -75,15 +102,49 @@ class MainActivity : Activity() {
         layout.addView(status)
         layout.addView(overlayButton)
         layout.addView(accessibilityButton)
+        layout.addView(startButton)
         layout.addView(stopButton)
 
         setContentView(layout)
     }
 
-    private fun showOverlay() {
+    private fun startOverlay() {
         startService(
             Intent(this, OverlayService::class.java)
         )
-        status.text = "Selection area displayed"
+        status.text = "OVERLAY ACTIVE"
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == captureRequest &&
+            resultCode == RESULT_OK &&
+            data != null
+        ) {
+            val serviceIntent = Intent(
+                this,
+                ScreenCaptureService::class.java
+            ).apply {
+                putExtra("resultCode", resultCode)
+                putExtra("data", data)
+            }
+
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+
+            startOverlay()
+            status.text = "SCREEN CAPTURE ACTIVE"
+        } else {
+            status.text = "PERMISSION DENIED"
+        }
     }
 }
