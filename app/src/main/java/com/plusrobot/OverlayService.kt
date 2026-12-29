@@ -1,3 +1,4 @@
+
 package com.plusrobot
 
 import android.app.Service
@@ -12,7 +13,7 @@ import android.view.WindowManager
 class OverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private lateinit var overlay: SelectionOverlay
+    private var overlay: SelectionOverlay? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -22,12 +23,14 @@ class OverlayService : Service() {
             return
         }
 
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        overlay = SelectionOverlay(this)
+        windowManager =
+            getSystemService(WINDOW_SERVICE) as WindowManager
+
+        val density = resources.displayMetrics.density
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            (250 * density).toInt(),
+            (300 * density).toInt(),
             if (Build.VERSION.SDK_INT >= 26)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else
@@ -36,15 +39,31 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            x = 50
+            y = 150
         }
 
-        windowManager.addView(overlay, params)
+        overlay = SelectionOverlay(
+            this,
+            windowManager,
+            params
+        )
+
+        try {
+            windowManager.addView(overlay, params)
+        } catch (_: Exception) {
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
-        if (::overlay.isInitialized && overlay.isAttachedToWindow) {
-            windowManager.removeView(overlay)
+        overlay?.let {
+            if (it.isAttachedToWindow) {
+                windowManager.removeView(it)
+            }
         }
+
+        overlay = null
         super.onDestroy()
     }
 
