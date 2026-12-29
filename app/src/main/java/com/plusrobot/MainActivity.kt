@@ -1,3 +1,4 @@
+
 package com.plusrobot
 
 import android.app.Activity
@@ -15,7 +16,7 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var projectionManager: MediaProjectionManager
-
+    private val scanner = PlusScanController()
     private val captureRequest = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,11 +51,12 @@ class MainActivity : Activity() {
             text = "ENABLE OVERLAY"
             setOnClickListener {
                 if (!Settings.canDrawOverlays(this@MainActivity)) {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
                     )
-                    startActivity(intent)
                 } else {
                     startOverlay()
                 }
@@ -78,16 +80,32 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
 
-                startActivityForResult(
-                    projectionManager.createScreenCaptureIntent(),
-                    captureRequest
-                )
+                if (RobotController.service == null) {
+                    status.text = "ENABLE ACCESSIBILITY FIRST"
+                    return@setOnClickListener
+                }
+
+                if (ScreenCaptureService.latestBitmap == null) {
+                    status.text = "STARTING SCREEN CAPTURE..."
+                    startActivityForResult(
+                        projectionManager.createScreenCaptureIntent(),
+                        captureRequest
+                    )
+                    return@setOnClickListener
+                }
+
+                status.text = "SCANNING..."
+
+                scanner.start { result ->
+                    status.text = result
+                }
             }
         }
 
         val stopButton = Button(this).apply {
             text = "STOP"
             setOnClickListener {
+                scanner.stop()
                 stopService(
                     Intent(this@MainActivity, OverlayService::class.java)
                 )
@@ -142,9 +160,14 @@ class MainActivity : Activity() {
             }
 
             startOverlay()
-            status.text = "SCREEN CAPTURE ACTIVE"
+            status.text = "SCREEN CAPTURE STARTED"
         } else {
             status.text = "PERMISSION DENIED"
         }
+    }
+
+    override fun onDestroy() {
+        scanner.stop()
+        super.onDestroy()
     }
 }
