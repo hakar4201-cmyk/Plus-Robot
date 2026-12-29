@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -16,10 +17,15 @@ class SelectionOverlay(
     private val params: WindowManager.LayoutParams
 ) : View(context) {
 
+    companion object {
+        @Volatile
+        var selectedRect = RectF(0f, 0f, 0f, 0f)
+    }
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.CYAN
         style = Paint.Style.STROKE
-        strokeWidth = 6f
+        strokeWidth = 5f
     }
 
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -31,22 +37,24 @@ class SelectionOverlay(
     private var lastY = 0f
     private var resizing = false
 
-    private val minSize = 100
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        canvas.drawRect(
-            4f, 4f,
-            width - 4f, height - 4f,
-            paint
-        )
+        val rect = RectF(0f, 0f, width.toFloat(), height.toFloat())
 
+        canvas.drawRect(rect, paint)
         canvas.drawCircle(
             width - 18f,
             height - 18f,
             15f,
             handlePaint
+        )
+
+        selectedRect = RectF(
+            params.x.toFloat(),
+            params.y.toFloat(),
+            (params.x + params.width).toFloat(),
+            (params.y + params.height).toFloat()
         )
     }
 
@@ -68,28 +76,26 @@ class SelectionOverlay(
                 val dy = (event.rawY - lastY).toInt()
 
                 if (resizing) {
-                    params.width = max(minSize, params.width + dx)
-                    params.height = max(minSize, params.height + dy)
+                    params.width = max(100, params.width + dx)
+                    params.height = max(100, params.height + dy)
                 } else {
                     params.x += dx
                     params.y += dy
                 }
+
+                lastX = event.rawX
+                lastY = event.rawY
 
                 try {
                     windowManager.updateViewLayout(this, params)
                 } catch (_: Exception) {
                 }
 
-                lastX = event.rawX
-                lastY = event.rawY
                 invalidate()
                 return true
             }
 
-            MotionEvent.ACTION_UP -> {
-                resizing = false
-                return true
-            }
+            MotionEvent.ACTION_UP -> return true
         }
 
         return true
