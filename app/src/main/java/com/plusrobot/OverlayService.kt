@@ -43,11 +43,7 @@ class OverlayService : Service() {
             y = 150
         }
 
-        overlay = SelectionOverlay(
-            this,
-            windowManager,
-            params
-        )
+        overlay = SelectionOverlay(this, windowManager, params)
 
         try {
             windowManager.addView(overlay, params)
@@ -62,7 +58,6 @@ class OverlayService : Service() {
                 windowManager.removeView(it)
             }
         }
-
         overlay = null
         super.onDestroy()
     }
