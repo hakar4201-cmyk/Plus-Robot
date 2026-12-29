@@ -1,4 +1,3 @@
-
 package com.plusrobot
 
 import android.content.Context
@@ -25,13 +24,13 @@ class SelectionOverlay(
 
     private val scanner = PlusScanController()
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.CYAN
         style = Paint.Style.STROKE
         strokeWidth = 5f
     }
 
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val buttonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(0, 130, 150)
         style = Paint.Style.FILL
     }
@@ -42,26 +41,19 @@ class SelectionOverlay(
         textAlign = Paint.Align.CENTER
     }
 
+    private val scanButton = RectF(5f, 5f, 95f, 42f)
+
     private var lastX = 0f
     private var lastY = 0f
     private var resizing = false
     private var scanPressed = false
 
-    private val scanButton = RectF(5f, 5f, 95f, 42f)
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        canvas.drawRect(
-            3f, 3f,
-            width - 3f, height - 3f,
-            paint
-        )
+        canvas.drawRect(3f, 3f, width - 3f, height - 3f, borderPaint)
 
-        canvas.drawRoundRect(
-            scanButton, 8f, 8f, fillPaint
-        )
-
+        canvas.drawRoundRect(scanButton, 8f, 8f, buttonPaint)
         canvas.drawText(
             "SCAN",
             scanButton.centerX(),
@@ -69,18 +61,17 @@ class SelectionOverlay(
             textPaint
         )
 
-        canvas.drawCircle(
-            width - 18f,
-            height - 18f,
-            15f,
-            fillPaint
-        )
+        canvas.drawCircle(width - 18f, height - 18f, 15f, buttonPaint)
+
+        // Store the selected area in screen coordinates.
+        val location = IntArray(2)
+        getLocationOnScreen(location)
 
         selectedRect = RectF(
-            params.x.toFloat(),
-            params.y.toFloat(),
-            (params.x + params.width).toFloat(),
-            (params.y + params.height).toFloat()
+            location[0].toFloat(),
+            location[1].toFloat(),
+            (location[0] + width).toFloat(),
+            (location[1] + height).toFloat()
         )
     }
 
@@ -89,7 +80,6 @@ class SelectionOverlay(
             MotionEvent.ACTION_DOWN -> {
                 lastX = event.rawX
                 lastY = event.rawY
-
                 scanPressed = scanButton.contains(event.x, event.y)
 
                 resizing =
